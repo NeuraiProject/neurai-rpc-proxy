@@ -21,23 +21,23 @@ Check out this software live at:
 - **Whitelist Protection** - Only allow an explicitly approved set of methods. Mostly reads, plus a few writes that carry their own proof (`sendrawtransaction`, `depinsubmitmsg`, `depinclearmsg`); anything needing the node's wallet or private keys stays out
 - **Multi-Node Support** - Automatic failover between multiple Neurai nodes
 
-## DePIN RPC 5
+## DePIN RPC 6
 
-The proxy forwards the ten public messaging methods on the node's standard HTTP RPC port. Every call uses one complete request object, including bootstrap; old positional messaging arguments and RPC 2/3/4 are rejected. `depinreceiveseq` provides admission-sequence pagination. Client signing, ECIES opening and reply verification belong in `neurai-depin-msg` 4.x.
+The proxy forwards the ten public messaging methods on the node's standard HTTP RPC port. Every call uses one complete request object, including bootstrap; old positional messaging arguments and RPC 2/3/4/5 are rejected. `depinreceiveseq` provides admission-sequence pagination. Client signing, ECIES opening and reply verification belong in `neurai-depin-msg` 5.x.
 
 Private requests sign the target genesis, pool key/root, instance, membership revision, method and arguments. With several healthy backends, the proxy discovers their pool identities and routes only to the exact destination. It never rewrites or broadcasts a private request and never automatically retries a write. A matching backend becoming unavailable requires a fresh bootstrap/recovery on the client, not arbitrary failover.
 
 Every reply remains the node's opaque signed wrapper. The client verifies its locally computed request hash, expected network, pinned pool and confidentiality kind before decoding or decrypting. Nothing request-bound is cached, including the public directory, bootstrap, sections and stats. Chain-only `checkdepinvalidity`, `listdepinholders`, `listdepinaddresses` and `getpubkey` keep their existing contracts.
 
-Legacy and strict ECDSA identities are supported by the updated node, including mixed ECIES 2 messages. `depinsignrpc`, `depindecrypt`, `depinsendmsg`, `depingetmsg` and `depinpoolpkey` are local wallet helpers and are excluded from the whitelist. The removed signrequest/signchallenge helpers are not exposed either. PQ messaging and ESP32 firmware migration are separate work.
+Legacy and strict ECDSA identities are supported by the updated node, including mixed ECIES 3 messages. `depinsignrpc`, `depinopenmsg`, `depindecrypt`, `depinsendmsg`, `depingetmsg` and `depinpoolpkey` are local wallet helpers and are excluded from the whitelist. The removed signrequest/signchallenge helpers are not exposed either. PQ messaging and ESP32 firmware migration are separate work.
 
-Configure a node actually containing RPC 5; a historical image/source commit does not gain it merely by updating this proxy. The existing Docker definitions retain their configured source/image choices until the operator deliberately changes them. No deployment is performed by this client migration.
+Configure a node actually containing RPC 6; a historical image/source commit does not gain it merely by updating this proxy. The testnet compose file pins the audited node revision.
 
 Abuse control remains per origin IP (`depin_rate_limit`, default 60/minute; `depin_ban_minutes`, default 60). HTTP 429 includes `Retry-After`. Configure `trust_proxy` only for a reverse proxy you operate. The node separately validates signatures, current permissions and per-address limits.
 
 Signed request parameters use lossless JSON, preserving cursor integers beyond 2^53 and lexical numeric tokens. Duplicate keys and numeric-object impersonation are rejected. The proxy does not manufacture pool signatures or independently prove that a directory contains only asset holders. Applications can compare against an independent chain source before sending.
 
-See the sibling [RPC 5 integration guide](../neurai-rpc/DEPIN_IMPLEMENTATION_GUIDE_EN.md). The proxy installs the published `@neuraiproject/neurai-rpc@0.9.0` from npm, with integrity pinned in `package-lock.json`.
+See the sibling [RPC 6 integration guide](../neurai-rpc/DEPIN_IMPLEMENTATION_GUIDE_EN.md). The proxy requires `@neuraiproject/neurai-rpc@0.10.0`.
 
 ## How do I use this software?
 
@@ -283,7 +283,7 @@ compose file does. On an unpruned node both indexes are built at startup, so
 turning them on needs a restart, not `-reindex`. The `v1.0.7` mainnet image
 does not know these options.
 
-For an RPC 5 testnet node, set `depinmsg=1` and `depinmsgtoken`, keep the
+For an RPC 6 testnet node, set `depinmsg=1` and `depinmsgtoken`, keep the
 wallet enabled, and optionally tune `depinratelimit` (the compose file does this
 through environment variables). There is no DePIN port: the service is served on the RPC port
 the proxy already talks to. The stable `v1.0.7` mainnet node does not accept these
@@ -580,6 +580,6 @@ Cache keys preserve the distinction between numeric tokens and quoted strings.
 Rebuild/restart the deployed proxy to activate this update. Updating a client
 library alone cannot recover digits already rounded by an older proxy.
 
-## Published RPC 5 dependency
+## RPC 6 dependency
 
-This checkout uses the published `@neuraiproject/neurai-rpc@0.9.0`. Run `npm ci` before starting or testing; `package-lock.json` pins the registry tarball and its SHA-512 integrity. Docker installs the same dependency from the lockfile. No local package archives are required.
+This checkout requires the RPC 0.10.0 candidate. Use its local tarball until publication, then refresh the lockfile before running `npm ci`.

@@ -40,7 +40,8 @@ describe("whitelist: DePIN methods that need the node's wallet", () => {
   const rejected = [
     ['depingetmsg', "decrypts with the node's wallet keys"],
     ['depinsendmsg', 'signs with a wallet address'],
-    ['depinsignrpc', 'signs an RPC 5 request using the local wallet'],
+    ['depinopenmsg', 'authenticates and opens messages with the local wallet'],
+    ['depinsignrpc', 'signs an RPC 6 request using the local wallet'],
     ['depinsignrequest', "signs a challenge request with the node's wallet keys"],
     ['depinsignchallenge', "signs a challenge with the node's wallet keys"],
     ['depindecrypt', "opens an encrypted reply with the node's wallet keys"],

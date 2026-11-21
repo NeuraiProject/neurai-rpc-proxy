@@ -8,7 +8,7 @@ services:
       args:
         # Testnet deliberately uses the branch that implements DePIN messaging.
         BRANCH: DePIN-Test
-        SOURCE_COMMIT: "${NODE_SOURCE_COMMIT:-7f1773e538c210212441bd723eb8ea3ba99a00ef}"
+        SOURCE_COMMIT: "${NODE_SOURCE_COMMIT:-ad83bd86f90b4735db425185e048f7dcbcbea35e}"
     restart: unless-stopped
 
     logging:

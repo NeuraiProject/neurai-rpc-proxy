@@ -20,10 +20,10 @@ const { result } = await response.json();
 console.log(result);`;
 }
 
-// RPC 5 bootstrap is public but still bound to a fresh local request.
+// RPC 6 bootstrap is public but still bound to a fresh local request.
 function depinExample(endpoint) {
   return `const request = {
-  protocol: 5,
+  protocol: 6,
   request_id: Array.from(crypto.getRandomValues(new Uint8Array(32)),
     byte => byte.toString(16).padStart(2, "0")).join(""),
   timestamp_ms: Date.now()
@@ -34,7 +34,7 @@ const response = await fetch(${JSON.stringify(endpoint)}, {
   body: JSON.stringify({ method: "depingetmsginfo", params: [request] })
 });
 const { result } = await response.json();
-// Use neurai-depin-msg 4.x to verify the local request hash,
+// Use neurai-depin-msg 5.x to verify the local request hash,
 // expected genesis and pinned pool signature BEFORE decoding result.body.`;
 }
 

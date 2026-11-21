@@ -199,9 +199,9 @@ describe('POST /rpc error handling', () => {
     expect(fakeNodeRequests.filter((r) => r.method === 'depinsendmsg').length).toBe(before);
   });
 
-  test('a whitelisted RPC 5 method reaches its exact pool without changing params', async () => {
+  test('a whitelisted RPC 6 method reaches its exact pool without changing params', async () => {
     const identity = {
-      protocol: 5,
+      protocol: 6,
       network: '000000c710413a4265a996d30c86043aedef6a563900f1bc43fea61d5b2dc77d',
       pool_pubkey: '02' + '11'.repeat(32),
       pool_root: '&TOKEN',
