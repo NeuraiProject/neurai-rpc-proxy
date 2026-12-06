@@ -16,7 +16,7 @@ test("getblockcount IS whitelisted", () => {
     expect(result).toBe(true);
 });
 
-test.each(["getprivacypoolinfo", "getprivacypoolupdates"])("%s IS whitelisted (privacy-pool history)", (method) => {
+test.each(["getprivacypoolinfo", "getprivacypoolupdates", "getprivacypoolchunks", "getprivacypoolchunk"])("%s IS whitelisted (privacy-pool history)", (method) => {
     expect(isWhitelisted(method)).toBe(true);
 });
 

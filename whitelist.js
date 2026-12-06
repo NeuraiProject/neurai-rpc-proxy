@@ -52,6 +52,10 @@ const whitelist = [
   // bounded by the node: 1000 transitions and 1 MiB of raw transactions.
   'getprivacypoolinfo',
   'getprivacypoolupdates',
+  // The sealed chunks of a pool's history (the node needs -privacypoolindex):
+  // their list with each part's SHA-256, and one part per call, at most 1 MiB.
+  'getprivacypoolchunks',
+  'getprivacypoolchunk',
   'gettxout',
   'gettxoutproof',
   // "gettxoutsetinfo", this method is not "dangerous" but it takes TOO long time
