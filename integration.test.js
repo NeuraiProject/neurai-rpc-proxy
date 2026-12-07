@@ -30,7 +30,10 @@ function startFakeNode() {
         const parsed = JSON.parse(raw);
         fakeNodeRequests.push(parsed);
 
-        const canned = nodeResponses[parsed.method] || {
+        // An entry can also be a function of the request, for answers that
+        // depend on its parameters.
+        const entry = nodeResponses[parsed.method];
+        const canned = (typeof entry === 'function' ? entry(parsed) : entry) || {
           status: 200,
           body: { result: null, error: null, id: parsed.id },
         };
@@ -228,6 +231,79 @@ describe('POST /rpc error handling', () => {
 
     expect(response.status).toBe(200);
     expect(fakeNodeRequests.find((r) => r.method === 'depinlistsections').params).toEqual([request]);
+  });
+
+  test('a PQ pool (RPC 7) is discovered and gets sealed requests and depingetkemkeys intact', async () => {
+    // The router rediscovers a node at most once a second; the test above just did
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    const identity = {
+      protocol: 7,
+      network: '000000c710413a4265a996d30c86043aedef6a563900f1bc43fea61d5b2dc77d',
+      pool_address: 'tpq1zpooladdressfortheintegrationtest',
+      pool_root: '&TOKEN',
+      instance_id: '55'.repeat(32),
+      transport_key_id: '66'.repeat(32),
+    };
+    // A PQ pool refuses protocol 6 with an unsigned hint that names protocol 7
+    nodeResponses.depingetmsginfo = (parsed) =>
+      parsed.params[0].protocol === 7
+        ? { status: 200, body: { result: identity, error: null } }
+        : {
+            status: 500,
+            body: {
+              result: null,
+              error: {
+                code: -8,
+                message: 'DePIN unsupported_protocol: this pool serves protocol 7 (pq mode)',
+                data: { depin_error: 'unsupported_protocol', expected_protocol: 7, mode: 'pq' },
+              },
+            },
+          };
+    const reply = { protocol: 7, body_kind: 1, encrypted: '00', poolsig: 'signature' };
+    nodeResponses.depinreceiveseq = { status: 200, body: { result: reply, error: null } };
+    nodeResponses.depingetkemkeys = {
+      status: 200,
+      body: { result: { protocol: 7, body_kind: 0, body: '00', poolsig: 'signature' }, error: null },
+    };
+
+    // All the proxy sees of an authenticated request: the pool, its instance and key
+    const sealed = {
+      protocol: 7,
+      network: identity.network,
+      pool_address: identity.pool_address,
+      instance_id: identity.instance_id,
+      transport_key_id: identity.transport_key_id,
+      kem_ct: 'ab'.repeat(1088),
+      sealed: 'cd'.repeat(4096),
+    };
+    const before = fakeNodeRequests.length;
+    let response = await post('/rpc', { method: 'depinreceiveseq', params: [sealed] });
+    expect(response.status).toBe(200);
+    expect((await response.json()).result).toEqual(reply);
+    const forwarded = fakeNodeRequests.slice(before);
+    expect(forwarded.find((r) => r.method === 'depinreceiveseq').params).toEqual([sealed]);
+    expect(forwarded.filter((r) => r.method === 'depingetmsginfo').map((r) => r.params[0].protocol)).toEqual([6, 7]);
+
+    // Public protocol 7 requests travel in clear and are routed by pool address and root
+    const keysRequest = {
+      protocol: 7,
+      network: identity.network,
+      pool_address: identity.pool_address,
+      pool_root: identity.pool_root,
+      instance_id: identity.instance_id,
+      outer_hash: '00'.repeat(32),
+      membership_revision: '00'.repeat(32),
+      request_id: '77'.repeat(32),
+      timestamp_ms: 123,
+      token: '',
+      address: '',
+      challenge: '',
+      args: { addresses: ['tNholderaddress'] },
+      signature: '',
+    };
+    response = await post('/rpc', { method: 'depingetkemkeys', params: [keysRequest] });
+    expect(response.status).toBe(200);
+    expect(fakeNodeRequests.find((r) => r.method === 'depingetkemkeys').params).toEqual([keysRequest]);
   });
 });
 

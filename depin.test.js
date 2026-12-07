@@ -25,6 +25,7 @@ describe('whitelist: DePIN methods that work without a wallet', () => {
     'depinlistsections',
     'depingetancestorrecipients',
     'depinsubmitmsg',
+    'depingetkemkeys',
     'checkdepinvalidity',
     'listdepinholders',
     'listdepinaddresses',
@@ -46,6 +47,8 @@ describe("whitelist: DePIN methods that need the node's wallet", () => {
     ['depinsignchallenge', "signs a challenge with the node's wallet keys"],
     ['depindecrypt', "opens an encrypted reply with the node's wallet keys"],
     ['depinpoolpkey', 'operator bootstrap of the service wallet'],
+    ['depinkeminfo', "derives a reception key from the node's wallet seed"],
+    ['depinpublishkemkey', "spends from the node's wallet to publish a reception key"],
     ['listpqaddresses', 'lists PQ addresses in the wallet'],
     ['depingetpoolcontent', 'removed from the node: pool-wide metadata'],
   ];
@@ -74,6 +77,7 @@ describe('cache: nothing derived from the message pool is cached', () => {
     'depinreceivemsg',
     'depinreceiveseq',
     'depinsubmitmsg',
+    'depingetkemkeys',
   ];
 
   test.each(poolMethods)('%s is NOT cached', (method) => {

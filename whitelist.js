@@ -212,6 +212,9 @@ const whitelist = [
   'depinmcpstatus',
   'depinpoolstats',
   'depinsubmitmsg', // Write, but non-custodial: the client encrypts, signs and wraps for the pool key
+  // PQ mode (RPC 7): the registered ML-KEM-768 reception keys of up to 50
+  // addresses, read from the chain and signed by the pool. Public.
+  'depingetkemkeys',
   // depingetpoolcontent no longer exists in the node (pool-wide metadata with
   // no identity to bind a challenge to).
 
@@ -226,6 +229,8 @@ const whitelist = [
   //"depinsignchallenge", // signs a challenge with the node's wallet keys
   //"depindecrypt",       // opens an encrypted reply with the node's wallet keys
   //"depinpoolpkey",      // operator bootstrap: derives the pool key from the service wallet
+  //"depinkeminfo",       // derives a reception key from the node's wallet seed
+  //"depinpublishkemkey", // spends from the node's wallet to publish a reception key
   //"listpqaddresses",    // lists PQ addresses *in the wallet*
 
   //== Wallet ==

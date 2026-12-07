@@ -23,21 +23,27 @@ Check out this software live at:
 
 ## DePIN RPC 6
 
-The proxy forwards the ten public messaging methods on the node's standard HTTP RPC port. Every call uses one complete request object, including bootstrap; old positional messaging arguments and RPC 2/3/4/5 are rejected. `depinreceiveseq` provides admission-sequence pagination. Client signing, ECIES opening and reply verification belong in `neurai-depin-msg` 5.x.
+The proxy forwards the public messaging methods on the node's standard HTTP RPC port. Every call uses one complete request object, including bootstrap; old positional messaging arguments and RPC 2/3/4/5 are rejected. `depinreceiveseq` provides admission-sequence pagination. Client signing, ECIES opening and reply verification belong in `neurai-depin-msg` 5.x.
 
 Private requests sign the target genesis, pool key/root, instance, membership revision, method and arguments. With several healthy backends, the proxy discovers their pool identities and routes only to the exact destination. It never rewrites or broadcasts a private request and never automatically retries a write. A matching backend becoming unavailable requires a fresh bootstrap/recovery on the client, not arbitrary failover.
 
 Every reply remains the node's opaque signed wrapper. The client verifies its locally computed request hash, expected network, pinned pool and confidentiality kind before decoding or decrypting. Nothing request-bound is cached, including the public directory, bootstrap, sections and stats. Chain-only `checkdepinvalidity`, `listdepinholders`, `listdepinaddresses` and `getpubkey` keep their existing contracts.
 
-Legacy and strict ECDSA identities are supported by the updated node, including mixed ECIES 3 messages. `depinsignrpc`, `depinopenmsg`, `depindecrypt`, `depinsendmsg`, `depingetmsg` and `depinpoolpkey` are local wallet helpers and are excluded from the whitelist. The removed signrequest/signchallenge helpers are not exposed either. PQ messaging and ESP32 firmware migration are separate work.
+Legacy and strict ECDSA identities are supported by the updated node, including mixed ECIES 3 messages. `depinsignrpc`, `depinopenmsg`, `depindecrypt`, `depinsendmsg`, `depingetmsg`, `depinpoolpkey`, `depinkeminfo` and `depinpublishkemkey` are local wallet helpers and are excluded from the whitelist. The removed signrequest/signchallenge helpers are not exposed either. ESP32 firmware migration is separate work.
 
-Configure a node actually containing RPC 6; a historical image/source commit does not gain it merely by updating this proxy. The testnet compose file pins the audited node revision.
+## DePIN RPC 7 (PQ mode)
+
+A pool started with `-depinmode=pq` serves RPC protocol 7 (Neurai `doc/depin-pq-mode.md`). Classic and PQ pools can sit behind the same proxy: the router discovers each backend with protocol 6 and, when it answers that it serves 7, with protocol 7, then routes protocol 6 requests by `pool_pubkey` and protocol 7 requests by `pool_address` (and `transport_key_id` when sealed). The same eleven methods are forwarded, `depingetkemkeys` (public, protocol 7 only) included.
+
+Authenticated protocol 7 requests reach the proxy sealed to the pool transport key: it sees only the pool address, its instance, the key id, the method and sizes, not the holder address or the section. Their answers are encrypted with a key of the request's own encapsulation and signed with ML-DSA-44 by the pool address. The largest request, a submission of a maximal message, is about 340 kB of JSON, within the 2 MB body limit. Nothing is cached.
+
+Configure a node actually containing RPC 6 (and RPC 7 for a PQ pool); a historical image/source commit does not gain it merely by updating this proxy. The testnet compose file pins the audited node revision.
 
 Abuse control remains per origin IP (`depin_rate_limit`, default 60/minute; `depin_ban_minutes`, default 60). HTTP 429 includes `Retry-After`. Configure `trust_proxy` only for a reverse proxy you operate. The node separately validates signatures, current permissions and per-address limits.
 
 Signed request parameters use lossless JSON, preserving cursor integers beyond 2^53 and lexical numeric tokens. Duplicate keys and numeric-object impersonation are rejected. The proxy does not manufacture pool signatures or independently prove that a directory contains only asset holders. Applications can compare against an independent chain source before sending.
 
-See the sibling [RPC 6 integration guide](../neurai-rpc/DEPIN_IMPLEMENTATION_GUIDE_EN.md). The proxy requires `@neuraiproject/neurai-rpc@0.10.0`.
+See the sibling [RPC 6 integration guide](../neurai-rpc/DEPIN_IMPLEMENTATION_GUIDE_EN.md). The proxy requires `@neuraiproject/neurai-rpc@0.11.0` (protocols 6 and 7).
 
 ## How do I use this software?
 
@@ -158,11 +164,19 @@ default in the compose file, so a stack also starts without a `.env`.
 - **testnet** builds the `DePIN-Test` branch with `docker/node/Dockerfile` and the
   env-driven `entrypoint.sh` next to it; see the DePIN section above. Set
   `NODE_SOURCE_COMMIT` to the audited node commit and rebuild the image when
-  the node source changes. The current default is `7f1773e538c210212441bd723eb8ea3ba99a00ef`,
-  the testnet reset of 2026-11-05: new genesis, protocol 70031 required from the
-  first handshake, every rule (no-RBF, NIP-054 `OP_CHECKASSETAUTH`, the C6 proof
-  profile) from block 10, and v3 reference inputs announced by serialization
-  flag `0x02`. Nodes of the previous testnet cannot connect to it.
+  the node source changes. The current default is `e155e4b8bc9ec54305ca567877d5f2489351844c`:
+  DePIN RPC 6 and the PQ mode (RPC 7, ML-KEM-768), on the testnet reset of
+  2026-11-05: new genesis, protocol 70031 required from the first handshake,
+  every rule (no-RBF, NIP-054 `OP_CHECKASSETAUTH`, the C6 proof profile) from
+  block 10, and v3 reference inputs announced by serialization flag `0x02`.
+  Nodes of the previous testnet cannot connect to it.
+  `NODE_DEPIN_MODE` chooses the pool mode: `classic` (default, RPC 6) or `pq`
+  (RPC 7). The PQ pool is a new identity, a strict PQ address of its own PQ
+  wallet file (`depin-pq.dat`, created on the first start), and the classic
+  `wallet.dat` is not loaded meanwhile. Back up its
+  recovery words (`neurai-cli getmywords`), and switch only when clients speak
+  protocol 7. `NODE_DEPIN_IDENTITY_SLOT` picks another pool address of the same
+  wallet.
 
 **Reset testnet deployment:** use a fresh node data volume. The previous
 testnet data directory has a different genesis and cannot be reused by
@@ -285,7 +299,9 @@ does not know these options.
 
 For an RPC 6 testnet node, set `depinmsg=1` and `depinmsgtoken`, keep the
 wallet enabled, and optionally tune `depinratelimit` (the compose file does this
-through environment variables). There is no DePIN port: the service is served on the RPC port
+through environment variables). A PQ pool (RPC 7) also needs `depinmode=pq`,
+`pubkeyindex=1` and an unencrypted PQ BIP44 service wallet, created with
+`addresstype=pq`. There is no DePIN port: the service is served on the RPC port
 the proxy already talks to. The stable `v1.0.7` mainnet node does not accept these
 options.
 
@@ -580,6 +596,6 @@ Cache keys preserve the distinction between numeric tokens and quoted strings.
 Rebuild/restart the deployed proxy to activate this update. Updating a client
 library alone cannot recover digits already rounded by an older proxy.
 
-## RPC 6 dependency
+## DePIN RPC dependency
 
-This checkout requires the RPC 0.10.0 candidate. Use its local tarball until publication, then refresh the lockfile before running `npm ci`.
+This checkout requires `@neuraiproject/neurai-rpc@0.11.0` from npm (protocols 6 and 7), pinned in the lockfile; install with `npm ci`.

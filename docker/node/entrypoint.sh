@@ -54,29 +54,57 @@ EOF
 fi
 
 if [ "${NEURAI_DEPIN_ENABLED:-0}" = "1" ]; then
-  # Protocol 2 (DePIN-Test branch): the service is served on the node's RPC
-  # port only and its pool key comes from the node's wallet. Fail here, with
-  # the reason, rather than let neuraid InitError in a restart loop.
+  # DePIN-Test branch: the service is served on the node's RPC port only and
+  # its pool identity comes from the node's wallet. Fail here, with the
+  # reason, rather than let neuraid start without the service.
+  DEPIN_MODE="${NEURAI_DEPIN_MODE:-classic}"
+  if [ "$DEPIN_MODE" != "classic" ] && [ "$DEPIN_MODE" != "pq" ]; then
+    echo "[entrypoint] ERROR: NEURAI_DEPIN_MODE must be classic or pq (got '$DEPIN_MODE')." >&2
+    exit 1
+  fi
   if [ -z "${NEURAI_DEPIN_TOKEN:-}" ]; then
     echo "[entrypoint] ERROR: NEURAI_DEPIN_ENABLED=1 but NEURAI_DEPIN_TOKEN is empty - set a messaging token." >&2
     exit 1
   fi
   if [ "${NEURAI_DISABLE_WALLET:-1}" = "1" ]; then
-    echo "[entrypoint] ERROR: NEURAI_DEPIN_ENABLED=1 requires NEURAI_DISABLE_WALLET=0: the pool key is derived from the node's (dedicated, unencrypted, legacy BIP44) wallet." >&2
+    echo "[entrypoint] ERROR: NEURAI_DEPIN_ENABLED=1 requires NEURAI_DISABLE_WALLET=0: the pool identity is derived from the node's (dedicated, unencrypted, BIP44) wallet." >&2
+    exit 1
+  fi
+  if [ "$DEPIN_MODE" = "pq" ] && [ "${NEURAI_PUBKEYINDEX:-1}" != "1" ]; then
+    echo "[entrypoint] ERROR: NEURAI_DEPIN_MODE=pq requires NEURAI_PUBKEYINDEX=1: it builds the index of ML-KEM-768 reception keys." >&2
+    exit 1
+  fi
+  if [ "$DEPIN_MODE" = "classic" ] && [ -n "${NEURAI_DEPIN_IDENTITY_SLOT:-}" ]; then
+    echo "[entrypoint] ERROR: NEURAI_DEPIN_IDENTITY_SLOT is only used with NEURAI_DEPIN_MODE=pq." >&2
     exit 1
   fi
   cat >> "$DATA_DIR/neurai.conf" <<EOF
 
-# Supported only by the DePIN-Test node branch (DePIN protocol 2).
-# Served over the RPC port above; there is no separate DePIN listener.
+# DePIN messaging, served over the RPC port above; there is no separate
+# DePIN listener. classic: RPC 6, secp256k1 envelopes. pq: RPC 7, ML-KEM-768
+# envelopes and requests sealed to the pool (Neurai doc/depin-pq-mode.md).
 depinmsg=1
+depinmode=${DEPIN_MODE}
 depinmsgtoken=${NEURAI_DEPIN_TOKEN}
 depinratelimit=${NEURAI_DEPIN_RATE_LIMIT:-20}
 depinmsgsize=${NEURAI_DEPIN_MAX_MESSAGE_SIZE:-1024}
 depinmsgexpire=${NEURAI_DEPIN_MESSAGE_EXPIRY:-168}
 depinpoolsize=${NEURAI_DEPIN_MAX_POOL_SIZE:-100}
 EOF
-  if [ -n "${NEURAI_DEPIN_WALLET:-}" ]; then
+  if [ "$DEPIN_MODE" = "pq" ]; then
+    # The PQ pool is a strict PQ address of a PQ BIP44 wallet. A wallet keeps
+    # the address type it was created with, so the PQ pool gets its own wallet
+    # file, created on the first start, and it is the only wallet loaded: a
+    # classic wallet.dat in the same volume is left untouched. Back up its
+    # recovery words (neurai-cli getmywords): they restore the pool address.
+    PQ_WALLET="${NEURAI_DEPIN_WALLET:-depin-pq.dat}"
+    cat >> "$DATA_DIR/neurai.conf" <<EOF
+addresstype=pq
+wallet=${PQ_WALLET}
+depinwallet=${PQ_WALLET}
+depinidentityslot=${NEURAI_DEPIN_IDENTITY_SLOT:-0}
+EOF
+  elif [ -n "${NEURAI_DEPIN_WALLET:-}" ]; then
     echo "depinwallet=${NEURAI_DEPIN_WALLET}" >> "$DATA_DIR/neurai.conf"
   fi
 fi
@@ -84,8 +112,8 @@ fi
 cat >> "$DATA_DIR/neurai.conf" <<EOF
 
 # Wallet — disabled by default, set NEURAI_DISABLE_WALLET=0 to enable.
-# A DePIN service node needs one (dedicated, unencrypted, legacy BIP44, no
-# funds): it is where the pool key comes from.
+# A DePIN service node needs one (dedicated, unencrypted, BIP44, no funds;
+# legacy in the classic mode, PQ in the PQ mode): the pool identity comes from it.
 disablewallet=${NEURAI_DISABLE_WALLET:-1}
 
 # Log — shrink debug.log automatically when it grows too large

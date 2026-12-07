@@ -8,7 +8,9 @@ services:
       args:
         # Testnet deliberately uses the branch that implements DePIN messaging.
         BRANCH: DePIN-Test
-        SOURCE_COMMIT: "${NODE_SOURCE_COMMIT:-ad83bd86f90b4735db425185e048f7dcbcbea35e}"
+        # DePIN RPC 6 and the PQ mode (RPC 7, ML-KEM-768); liboqs with ML-KEM
+        # comes from depends.
+        SOURCE_COMMIT: "${NODE_SOURCE_COMMIT:-e155e4b8bc9ec54305ca567877d5f2489351844c}"
     restart: unless-stopped
 
     logging:
@@ -55,9 +57,13 @@ services:
       NEURAI_ZMQ_ENABLED: "1"
       NEURAI_ZMQ_BIND: "tcp://0.0.0.0:28332"
 
-      # DePIN protocol 2: served on the node's RPC port only (no 19002); the
-      # pool key comes from the node's wallet and clients pin it on first use.
+      # DePIN messaging: served on the node's RPC port only (no 19002); the
+      # pool identity comes from the node's wallet and clients pin it on first
+      # use. NODE_DEPIN_MODE in .env: classic (RPC 6, the default) or pq
+      # (RPC 7, ML-KEM-768; a new pool identity in its own PQ wallet file).
       NEURAI_DEPIN_ENABLED: "1"
+      NEURAI_DEPIN_MODE: "${NODE_DEPIN_MODE:-classic}"
+      NEURAI_DEPIN_IDENTITY_SLOT: "${NODE_DEPIN_IDENTITY_SLOT:-}"
       NEURAI_DEPIN_TOKEN: "&DEPINTESTING"
       # Per address and minute, enforced by the node (challenges + submits).
       NEURAI_DEPIN_RATE_LIMIT: "20"

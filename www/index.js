@@ -20,7 +20,8 @@ const { result } = await response.json();
 console.log(result);`;
 }
 
-// RPC 6 bootstrap is public but still bound to a fresh local request.
+// RPC 6 bootstrap is public but still bound to a fresh local request. A pool in
+// the PQ mode answers it with unsupported_protocol (expected_protocol 7).
 function depinExample(endpoint) {
   return `const request = {
   protocol: 6,
@@ -35,7 +36,9 @@ const response = await fetch(${JSON.stringify(endpoint)}, {
 });
 const { result } = await response.json();
 // Use neurai-depin-msg 5.x to verify the local request hash,
-// expected genesis and pinned pool signature BEFORE decoding result.body.`;
+// expected genesis and pinned pool signature BEFORE decoding result.body.
+// A PQ pool answers protocol 6 with error data {depin_error:
+// "unsupported_protocol", expected_protocol: 7}: repeat with protocol: 7.`;
 }
 
 async function copyElement(targetId, button) {

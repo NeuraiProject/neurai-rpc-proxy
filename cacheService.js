@@ -205,6 +205,7 @@ function shouldCache(method) {
     //                         // name, so the two shapes cannot be told apart
     //  "depinsendmsg", // Write command - do not cache
     //  "depinsubmitmsg", // Write command - do not cache
+    //  "depingetkemkeys",  // signed per request, under the pool instance
     "== Wallet ==",
     //  "abandontransaction",
     //  "abortrescan",
