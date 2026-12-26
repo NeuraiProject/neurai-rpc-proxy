@@ -168,7 +168,7 @@ default in the compose file, so a stack also starts without a `.env`.
   `docker compose build neuraid && docker compose up -d` updates the node.
   `docker compose exec neuraid neuraid --version` prints the commit in use.
   The default branch is Neurai 0.9.0 Positronic: DePIN RPC 6, the PQ mode (RPC 7,
-  ML-KEM-768) and the Seldon v1 verifier, which the Dockerfile builds with Rust. It
+  ML-KEM-768) and the Seldon v1 verifier, which the node builds through `depends`. It
   runs on the testnet reset of
   2026-11-05: new genesis, protocol 70031 required from the first handshake,
   every rule (no-RBF, NIP-054 `OP_CHECKASSETAUTH`, the C6 proof profile) from
@@ -608,3 +608,11 @@ library alone cannot recover digits already rounded by an older proxy.
 ## DePIN RPC dependency
 
 This checkout requires `@neuraiproject/neurai-rpc@0.12.0` from npm (protocols 6 and 7), pinned in the lockfile; install with `npm ci`.
+
+### Seldon v1
+
+The public proxy exposes the activation schedule via `getblockchaininfo` and
+the aggregate pool totals via `getseldonstate`. Use a separate authenticated
+node for all wallet, proof and audit requests. A reader-only node still
+has RPCs that accept private read keys. Keep those requests off public
+proxies, caches and request logs.

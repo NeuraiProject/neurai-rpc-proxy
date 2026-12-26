@@ -42,6 +42,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ninja-build \
     pkg-config \
     python3 \
+    xz-utils \
     unzip \
     wget \
  && rm -rf /var/lib/apt/lists/*
@@ -68,27 +69,16 @@ RUN contrib/install_db4.sh ../
 
 ENV BDB_PREFIX=/root/db4
 
-# Positronic sources carry the Seldon v1 verifier, a Rust library linked into
-# neuraid: it adds getseldonstate, and a network that schedules Seldon needs it.
-# The node's own script pins the toolchain version, which must be the one copied
-# here. Older sources have no such script and are built without the verifier.
-COPY --from=rust:1.97.0-slim /usr/local/cargo /usr/local/cargo
-COPY --from=rust:1.97.0-slim /usr/local/rustup /usr/local/rustup
-ENV CARGO_HOME=/usr/local/cargo \
-    RUSTUP_HOME=/usr/local/rustup \
-    PATH=/usr/local/cargo/bin:$PATH
-
-RUN if [ -f doc/docker/create-bin/build-seldon.sh ]; then \
-      JOBS=$(nproc) bash doc/docker/create-bin/build-seldon.sh linux > /root/seldon-archive; \
-    else \
-      echo no > /root/seldon-archive; \
+# Current nodes build libneurai_seldon.a through depends. Its config.site
+# selects the archive. Passing --with-seldon=no would override this.
+RUN if [ -f depends/packages/seldon.mk ]; then \
+      test -s depends/x86_64-pc-linux-gnu/lib/libneurai_seldon.a; \
     fi
 
 RUN ./autogen.sh
 
 RUN CONFIG_SITE=$PWD/depends/x86_64-pc-linux-gnu/share/config.site \
     ./configure \
-      --with-seldon="$(cat /root/seldon-archive)" \
       --prefix=$PWD/depends/x86_64-pc-linux-gnu \
       --disable-shared \
       --disable-maintainer-mode \

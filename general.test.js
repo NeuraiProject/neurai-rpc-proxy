@@ -60,3 +60,23 @@ test.each([
 ])("%s not whitelisted (private accounts of the node's own wallet)", (method) => {
   expect(isWhitelisted(method)).toBe(false);
 });
+
+test.each([
+  "exportprivateauditreport",
+  "forgetprivateviewkey",
+  "importprivateviewkey",
+  "scanprivateaudit",
+  "verifyprivatepaymentproof",
+  "exportprivateauditkey",
+  "exportprivateviewkey",
+  "getprivatepaymentproof",
+  "prepareprivatedeposit",
+  "privatedeposit",
+  "privatesend",
+  "privatewithdraw"
+])('reject private Seldon RPC %s, including reader-only calls', method => {
+    expect(isWhitelisted(method)).toBe(false);
+});
+test('allow Seldon public state', () => {
+    expect(isWhitelisted('getseldonstate')).toBe(true);
+});
