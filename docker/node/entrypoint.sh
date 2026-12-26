@@ -33,8 +33,8 @@ pubkeyindex=${NEURAI_PUBKEYINDEX:-1}
 EOF
 
 # Indexes behind the NIP-047 silent-payment reads and getchannelmessages that
-# the proxy whitelists. Only Neurai 2.0 nodes know these options, so they are
-# written only when enabled.
+# the proxy whitelists. The v1.0.x releases do not know these options, so they
+# are written only when enabled.
 if [ "${NEURAI_SILENTPAYMENTINDEX:-0}" = "1" ]; then
   echo "silentpaymentindex=1" >> "$DATA_DIR/neurai.conf"
 fi
@@ -54,9 +54,9 @@ EOF
 fi
 
 if [ "${NEURAI_DEPIN_ENABLED:-0}" = "1" ]; then
-  # DePIN-Test branch: the service is served on the node's RPC port only and
-  # its pool identity comes from the node's wallet. Fail here, with the
-  # reason, rather than let neuraid start without the service.
+  # The service is served on the node's RPC port only and its pool identity
+  # comes from the node's wallet. Fail here, with the reason, rather than let
+  # neuraid start without the service.
   DEPIN_MODE="${NEURAI_DEPIN_MODE:-classic}"
   if [ "$DEPIN_MODE" != "classic" ] && [ "$DEPIN_MODE" != "pq" ]; then
     echo "[entrypoint] ERROR: NEURAI_DEPIN_MODE must be classic or pq (got '$DEPIN_MODE')." >&2

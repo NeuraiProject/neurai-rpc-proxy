@@ -3,10 +3,10 @@ FROM debian:12 AS builder
 
 ARG DEBIAN_FRONTEND=noninteractive
 # Git ref to build: a release tag (upstream tags carry no "v": 1.0.7) or a
-# branch. The testnet compose overrides it with DePIN-Test; mainnet does not
-# build at all, it pulls neuraiproject/neurai-node from Docker Hub.
+# branch. The testnet compose overrides it with release-0.9.0-Positronic-Beta;
+# mainnet does not build at all, it pulls neuraiproject/neurai-node from
+# Docker Hub.
 ARG BRANCH=1.0.7
-ARG SOURCE_COMMIT=
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     autoconf \
@@ -48,9 +48,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /root
 
-RUN git clone --branch ${BRANCH} --single-branch \
-    https://github.com/NeuraiProject/Neurai.git \
- && if [ -n "${SOURCE_COMMIT}" ]; then git -C Neurai checkout --detach "${SOURCE_COMMIT}"; fi
+# ADD asks GitHub for the tip of BRANCH on every build, so new commits rebuild
+# the node; a cached "git clone" layer would keep the old source.
+ADD --keep-git-dir=true https://github.com/NeuraiProject/Neurai.git#${BRANCH} /root/Neurai
 
 WORKDIR /root/Neurai/depends
 
@@ -68,10 +68,27 @@ RUN contrib/install_db4.sh ../
 
 ENV BDB_PREFIX=/root/db4
 
+# Positronic sources carry the Seldon v1 verifier, a Rust library linked into
+# neuraid: it adds getseldonstate, and a network that schedules Seldon needs it.
+# The node's own script pins the toolchain version, which must be the one copied
+# here. Older sources have no such script and are built without the verifier.
+COPY --from=rust:1.97.0-slim /usr/local/cargo /usr/local/cargo
+COPY --from=rust:1.97.0-slim /usr/local/rustup /usr/local/rustup
+ENV CARGO_HOME=/usr/local/cargo \
+    RUSTUP_HOME=/usr/local/rustup \
+    PATH=/usr/local/cargo/bin:$PATH
+
+RUN if [ -f doc/docker/create-bin/build-seldon.sh ]; then \
+      JOBS=$(nproc) bash doc/docker/create-bin/build-seldon.sh linux > /root/seldon-archive; \
+    else \
+      echo no > /root/seldon-archive; \
+    fi
+
 RUN ./autogen.sh
 
 RUN CONFIG_SITE=$PWD/depends/x86_64-pc-linux-gnu/share/config.site \
     ./configure \
+      --with-seldon="$(cat /root/seldon-archive)" \
       --prefix=$PWD/depends/x86_64-pc-linux-gnu \
       --disable-shared \
       --disable-maintainer-mode \

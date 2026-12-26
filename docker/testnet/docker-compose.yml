@@ -6,11 +6,12 @@ services:
       context: ../node
       dockerfile: Dockerfile
       args:
-        # Testnet deliberately uses the branch that implements DePIN messaging.
-        BRANCH: DePIN-Test
-        # DePIN RPC 6 and the PQ mode (RPC 7, ML-KEM-768); liboqs with ML-KEM
-        # comes from depends.
-        SOURCE_COMMIT: "${NODE_SOURCE_COMMIT:-e155e4b8bc9ec54305ca567877d5f2489351844c}"
+        # Branch of github.com/NeuraiProject/Neurai to build; its latest commit
+        # is used. The default is Neurai 0.9.0 Positronic: DePIN RPC 6, the PQ
+        # mode (RPC 7, ML-KEM-768) and the Seldon v1 verifier. Its indexes use a
+        # newer format: a data volume written by a DePIN-Test node needs one
+        # -reindex.
+        BRANCH: "${NODE_BRANCH:-release-0.9.0-Positronic-Beta}"
     restart: unless-stopped
 
     logging:

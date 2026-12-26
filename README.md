@@ -37,13 +37,13 @@ A pool started with `-depinmode=pq` serves RPC protocol 7 (Neurai `doc/depin-pq-
 
 Authenticated protocol 7 requests reach the proxy sealed to the pool transport key: it sees only the pool address, its instance, the key id, the method and sizes, not the holder address or the section. Their answers are encrypted with a key of the request's own encapsulation and signed with ML-DSA-44 by the pool address. The largest request, a submission of a maximal message, is about 340 kB of JSON, within the 2 MB body limit. Nothing is cached.
 
-Configure a node actually containing RPC 6 (and RPC 7 for a PQ pool); a historical image/source commit does not gain it merely by updating this proxy. The testnet compose file pins the audited node revision.
+Configure a node actually containing RPC 6 (and RPC 7 for a PQ pool); a historical image does not gain it merely by updating this proxy. The testnet compose file builds the node from the branch set in `NODE_BRANCH`.
 
 Abuse control remains per origin IP (`depin_rate_limit`, default 60/minute; `depin_ban_minutes`, default 60). HTTP 429 includes `Retry-After`. Configure `trust_proxy` only for a reverse proxy you operate. The node separately validates signatures, current permissions and per-address limits.
 
 Signed request parameters use lossless JSON, preserving cursor integers beyond 2^53 and lexical numeric tokens. Duplicate keys and numeric-object impersonation are rejected. The proxy does not manufacture pool signatures or independently prove that a directory contains only asset holders. Applications can compare against an independent chain source before sending.
 
-See the sibling [RPC 6 integration guide](../neurai-rpc/DEPIN_IMPLEMENTATION_GUIDE_EN.md). The proxy requires `@neuraiproject/neurai-rpc@0.11.0` (protocols 6 and 7).
+See the sibling [RPC 6 integration guide](../neurai-rpc/DEPIN_IMPLEMENTATION_GUIDE_EN.md). The proxy requires `@neuraiproject/neurai-rpc@0.12.0` (protocols 6 and 7).
 
 ## How do I use this software?
 
@@ -161,11 +161,15 @@ default in the compose file, so a stack also starts without a `.env`.
   drop-in upgrade from v1.0.6: same `/data`, entrypoint, variables and ports, and
   the existing `neurai.conf` and chain data are reused. A `.env` copied from an
   older template still says `NODE_IMAGE_TAG=v1.0.6`; change it there too.
-- **testnet** builds the `DePIN-Test` branch with `docker/node/Dockerfile` and the
-  env-driven `entrypoint.sh` next to it; see the DePIN section above. Set
-  `NODE_SOURCE_COMMIT` to the audited node commit and rebuild the image when
-  the node source changes. The current default is `e155e4b8bc9ec54305ca567877d5f2489351844c`:
-  DePIN RPC 6 and the PQ mode (RPC 7, ML-KEM-768), on the testnet reset of
+- **testnet** builds the node from a branch of `github.com/NeuraiProject/Neurai`
+  with `docker/node/Dockerfile` and the env-driven `entrypoint.sh` next to it; see
+  the DePIN section above. `NODE_BRANCH` in `.env` names the branch, by default
+  `release-0.9.0-Positronic-Beta`, and every build takes its latest commit:
+  `docker compose build neuraid && docker compose up -d` updates the node.
+  `docker compose exec neuraid neuraid --version` prints the commit in use.
+  The default branch is Neurai 0.9.0 Positronic: DePIN RPC 6, the PQ mode (RPC 7,
+  ML-KEM-768) and the Seldon v1 verifier, which the Dockerfile builds with Rust. It
+  runs on the testnet reset of
   2026-11-05: new genesis, protocol 70031 required from the first handshake,
   every rule (no-RBF, NIP-054 `OP_CHECKASSETAUTH`, the C6 proof profile) from
   block 10, and v3 reference inputs announced by serialization flag `0x02`.
@@ -184,15 +188,15 @@ reindexing. Back up the old volume first. If the DePIN pool identity must stay
 the same, restore the dedicated wallet and rescan it on the new chain; verify
 the resulting `depingetmsginfo.depinpoolpkey` against the existing client pin.
 Do not copy `depinpool.dat` into the new volume, since it contains messages
-from the previous chain. Rebuild the node image with the intended
-`NODE_SOURCE_COMMIT`, then check `getblockhash 0` and `getnetworkinfo`
+from the previous chain. Rebuild the node image from the intended
+`NODE_BRANCH`, then check `getblockhash 0` and `getnetworkinfo`
 directly on the node before routing traffic. The testnet proxy expects genesis
 `000000c710413a4265a996d30c86043aedef6a563900f1bc43fea61d5b2dc77d`;
 it answers 503 if no configured node matches. The proxy exposes the read-only
 `getnetworkinfo` method so C6 wallets can obtain the node's `relayfee` for sponsor
 recovery; this method is not cached. C6 additionally requires the node to report
 `getblockchaininfo.zk_portable_tree.active_for_next_block = true`. Reset testnet
-activates C6 at block 100; deploy a node revision that includes this schedule.
+activates C6 at block 10; deploy a node revision that includes this schedule.
 Mining control and network-management RPC methods remain outside the public whitelist.
 
 **Upgrading a mainnet node from the v1.0.5 image:** its data directory was
@@ -279,8 +283,8 @@ rpcallowip=127.0.0.1
 dbcache=4096
 ```
 
-Some whitelisted reads need an index of a Neurai 2.0 node; without it the node
-answers with an error:
+Some whitelisted reads need an index that the v1.0.x nodes do not have; without it
+the node answers with an error:
 
 ```
 # NIP-047 light clients: getsilentpaymenttweaks, getsilentpaymenttweaksrange, getsilentpaymentindexinfo
@@ -320,6 +324,11 @@ This is a raw list, a lot of these calls are not whitelisted (`GET /whitelist` r
 For example we do NOT let developers call procedure `dumpprivkey`.
 It is the `help` output of a Neurai 2.0 node (commit `c665ba3`) with an encrypted wallet, plus the public
 DePIN messaging methods, which `help` does not print.
+
+Neurai 0.9.0 Positronic removes `getprivacypoolinfo`, `getprivacypoolupdates`, `getprivacypoolchunks` and
+`getprivacypoolchunk`: they stay whitelisted for the nodes that still serve them, and a Positronic node answers
+`Method not found`. It adds `getseldonstate ( "profile" )`, whitelisted, and the private-account methods of the
+node's own wallet (`getnewprivateaddress`, `privatesend`…), which are not.
 ```
 == Addressindex ==
 getaddressbalance
@@ -598,4 +607,4 @@ library alone cannot recover digits already rounded by an older proxy.
 
 ## DePIN RPC dependency
 
-This checkout requires `@neuraiproject/neurai-rpc@0.11.0` from npm (protocols 6 and 7), pinned in the lockfile; install with `npm ci`.
+This checkout requires `@neuraiproject/neurai-rpc@0.12.0` from npm (protocols 6 and 7), pinned in the lockfile; install with `npm ci`.

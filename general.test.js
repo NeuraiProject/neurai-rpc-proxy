@@ -28,6 +28,7 @@ test.each([
   "getdistributionplan",
   "getdistributionproof",
   "getsnapshotannouncement",
+  "getseldonstate",
 ])("%s IS whitelisted (bounded chain read)", (method) => {
   expect(isWhitelisted(method)).toBe(true);
 });
@@ -42,5 +43,20 @@ test.each([
   "closedepin",
   "sealdepin",
 ])("%s not whitelisted (payer side, wallet or unbounded)", (method) => {
+  expect(isWhitelisted(method)).toBe(false);
+});
+
+test.each([
+  "getnewprivateaddress",
+  "getprivatebalance",
+  "getprivatepayment",
+  "listprivatetransactions",
+  "privatedeposit",
+  "privatesend",
+  "privatewithdraw",
+  "rescanprivatewallet",
+  "restoreprivateaccounts",
+  "retryprivatepayment",
+])("%s not whitelisted (private accounts of the node's own wallet)", (method) => {
   expect(isWhitelisted(method)).toBe(false);
 });
