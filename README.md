@@ -43,7 +43,7 @@ Abuse control remains per origin IP (`depin_rate_limit`, default 60/minute; `dep
 
 Signed request parameters use lossless JSON, preserving cursor integers beyond 2^53 and lexical numeric tokens. Duplicate keys and numeric-object impersonation are rejected. The proxy does not manufacture pool signatures or independently prove that a directory contains only asset holders. Applications can compare against an independent chain source before sending.
 
-See the sibling [RPC 6 integration guide](../neurai-rpc/DEPIN_IMPLEMENTATION_GUIDE_EN.md). The proxy requires `@neuraiproject/neurai-rpc@0.12.0` (protocols 6 and 7).
+See the sibling [RPC 6 integration guide](../neurai-rpc/DEPIN_IMPLEMENTATION_GUIDE_EN.md). The proxy requires `@neuraiproject/neurai-rpc@0.12.1` (protocols 6 and 7).
 
 ## How do I use this software?
 
@@ -607,7 +607,7 @@ library alone cannot recover digits already rounded by an older proxy.
 
 ## DePIN RPC dependency
 
-This checkout requires `@neuraiproject/neurai-rpc@0.12.0` from npm (protocols 6 and 7), pinned in the lockfile; install with `npm ci`.
+This checkout requires `@neuraiproject/neurai-rpc@0.12.1` from npm (protocols 6 and 7), pinned in the lockfile; install with `npm ci`.
 
 ### Seldon v1
 
