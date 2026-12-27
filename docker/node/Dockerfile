@@ -1,12 +1,10 @@
+# syntax=docker/dockerfile:1.18
 # ── Stage 1: Build ─────────────────────────────────────────────────────────
 FROM debian:12 AS builder
 
 ARG DEBIAN_FRONTEND=noninteractive
-# Git ref to build: a release tag (upstream tags carry no "v": 1.0.7) or a
-# branch. The testnet compose overrides it with release-0.9.0-Positronic-Beta;
-# mainnet does not build at all, it pulls neuraiproject/neurai-node from
-# Docker Hub.
-ARG BRANCH=1.0.7
+# Testnet builds the node from NODE_BRANCH. Mainnet pulls a published image.
+ARG BRANCH=release-0.9.0-Positronic-Beta
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     autoconf \
@@ -51,7 +49,7 @@ WORKDIR /root
 
 # ADD asks GitHub for the tip of BRANCH on every build, so new commits rebuild
 # the node; a cached "git clone" layer would keep the old source.
-ADD --keep-git-dir=true https://github.com/NeuraiProject/Neurai.git#${BRANCH} /root/Neurai
+ADD --keep-git-dir=true https://github.com/NeuraiProject/Neurai.git?branch=${BRANCH} /root/Neurai
 
 WORKDIR /root/Neurai/depends
 
@@ -69,17 +67,20 @@ RUN contrib/install_db4.sh ../
 
 ENV BDB_PREFIX=/root/db4
 
-# Current nodes build libneurai_seldon.a through depends. Its config.site
-# selects the archive. Passing --with-seldon=no would override this.
-RUN if [ -f depends/packages/seldon.mk ]; then \
-      test -s depends/x86_64-pc-linux-gnu/lib/libneurai_seldon.a; \
-    fi
-
 RUN ./autogen.sh
 
-RUN CONFIG_SITE=$PWD/depends/x86_64-pc-linux-gnu/share/config.site \
-    ./configure \
-      --prefix=$PWD/depends/x86_64-pc-linux-gnu \
+# Testnet schedules Seldon at height 10. Pass the verifier built by depends
+# explicitly and check the generated Makefile before compiling the node.
+RUN set -eu; \
+    prefix="$PWD/depends/x86_64-pc-linux-gnu"; \
+    archive="$prefix/lib/libneurai_seldon.a"; \
+    set --; \
+    if [ -f depends/packages/seldon.mk ]; then \
+      test -s "$archive" || { echo "Missing Seldon verifier: $archive" >&2; exit 1; }; \
+      set -- "--with-seldon=$archive"; \
+    fi; \
+    CONFIG_SITE="$prefix/share/config.site" ./configure "$@" \
+      --prefix="$prefix" \
       --disable-shared \
       --disable-maintainer-mode \
       --disable-tests \
@@ -87,7 +88,11 @@ RUN CONFIG_SITE=$PWD/depends/x86_64-pc-linux-gnu/share/config.site \
       --without-gui \
       --with-pic \
       LDFLAGS="-L${BDB_PREFIX}/lib/" \
-      CPPFLAGS="-I${BDB_PREFIX}/include/"
+      CPPFLAGS="-I${BDB_PREFIX}/include/"; \
+    if [ -f depends/packages/seldon.mk ]; then \
+      grep -Fx "SELDON_ARCHIVE = $archive" src/Makefile || \
+        { echo "configure did not enable the Seldon verifier" >&2; exit 1; }; \
+    fi
 
 RUN make -j$(nproc)
 

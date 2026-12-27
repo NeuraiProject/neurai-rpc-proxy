@@ -166,13 +166,13 @@ default in the compose file, so a stack also starts without a `.env`.
   the DePIN section above. `NODE_BRANCH` in `.env` names the branch, by default
   `release-0.9.0-Positronic-Beta`, and every build takes its latest commit:
   `docker compose build neuraid && docker compose up -d` updates the node.
-  `docker compose exec neuraid neuraid --version` prints the commit in use.
-  The default branch is Neurai 0.9.0 Positronic: DePIN RPC 6, the PQ mode (RPC 7,
-  ML-KEM-768) and the Seldon v1 verifier, which the node builds through `depends`. It
-  runs on the testnet reset of
-  2026-11-05: new genesis, protocol 70031 required from the first handshake,
-  every rule (no-RBF, NIP-054 `OP_CHECKASSETAUTH`, the C6 proof profile) from
-  block 10, and v3 reference inputs announced by serialization flag `0x02`.
+  `docker compose exec neuraid neuraid --version` prints the running node version.
+  The default Positronic branch supports DePIN RPC 6, PQ mode (RPC 7,
+  ML-KEM-768) and the Seldon v1 verifier built through `depends`.
+  On the testnet reset of 2026-11-05, nodes require protocol 70031 from the
+  first handshake and 70032 once the tip reaches block 10. Seldon activates
+  at block 10, alongside no-RBF, NIP-054 `OP_CHECKASSETAUTH` and the C6 proof
+  profile. Serialization flag `0x02` announces v3 reference inputs.
   Nodes of the previous testnet cannot connect to it.
   `NODE_DEPIN_MODE` chooses the pool mode: `classic` (default, RPC 6) or `pq`
   (RPC 7). The PQ pool is a new identity, a strict PQ address of its own PQ
@@ -181,6 +181,15 @@ default in the compose file, so a stack also starts without a `.env`.
   recovery words (`neurai-cli getmywords`), and switch only when clients speak
   protocol 7. `NODE_DEPIN_IDENTITY_SLOT` picks another pool address of the same
   wallet.
+
+**Seldon build check.** If the compiler reports
+`Scheduled testnet activation requires --with-seldon`, update the proxy
+checkout and rebuild with `docker compose --progress plain build neuraid`
+from `docker/testnet`. The current Dockerfile passes the archive built by
+`depends` to `./configure`. Look for
+`SELDON_ARCHIVE = /root/Neurai/depends/x86_64-pc-linux-gnu/lib/libneurai_seldon.a`
+before the C++ build starts. The fix leaves the activation height and
+existing data volume unchanged.
 
 **Reset testnet deployment:** use a fresh node data volume. The previous
 testnet data directory has a different genesis and cannot be reused by
