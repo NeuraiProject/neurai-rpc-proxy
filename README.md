@@ -182,14 +182,12 @@ default in the compose file, so a stack also starts without a `.env`.
   protocol 7. `NODE_DEPIN_IDENTITY_SLOT` picks another pool address of the same
   wallet.
 
-**Seldon build check.** If the compiler reports
-`Scheduled testnet activation requires --with-seldon`, update the proxy
-checkout and rebuild with `docker compose --progress plain build neuraid`
-from `docker/testnet`. The current Dockerfile passes the archive built by
-`depends` to `./configure`. Look for
-`SELDON_ARCHIVE = /root/Neurai/depends/x86_64-pc-linux-gnu/lib/libneurai_seldon.a`
-before the C++ build starts. The fix leaves the activation height and
-existing data volume unchanged.
+**Seldon build check.** From `docker/testnet`, run
+`docker compose --progress plain build neuraid`. The node's `configure`
+script finds the Seldon verifier built by `depends` through `CONFIG_SITE`
+and checks that it links. Look for `with seldon = yes` and the archive
+path in the configuration summary. If the check fails, verify that
+`NODE_BRANCH` points to a branch with the public Seldon verifier.
 
 **Upgrading an existing DePIN-Test volume to Positronic.** If the proxy waits
 for an unhealthy node, run `docker compose logs --tail=80 neuraid` from
