@@ -8,7 +8,8 @@ services:
       args:
         # Build the tip of the named Neurai branch. The default Positronic
         # branch provides DePIN RPC 6, PQ mode (RPC 7) and the Seldon verifier.
-        # A data volume written by a DePIN-Test node needs one -reindex.
+        # For old DePIN-Test indexes on this chain, see the one-time -reindex
+        # procedure in README.md under "Upgrading an existing DePIN-Test volume".
         BRANCH: "${NODE_BRANCH:-release-0.9.0-Positronic-Beta}"
     restart: unless-stopped
 

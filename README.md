@@ -191,8 +191,47 @@ from `docker/testnet`. The current Dockerfile passes the archive built by
 before the C++ build starts. The fix leaves the activation height and
 existing data volume unchanged.
 
-**Reset testnet deployment:** use a fresh node data volume. The previous
-testnet data directory has a different genesis and cannot be reused by
+**Upgrading an existing DePIN-Test volume to Positronic.** If the proxy waits
+for an unhealthy node, run `docker compose logs --tail=80 neuraid` from
+`docker/testnet`. The message `Incompatible or unreadable destination index
+format` requires a one-time `-reindex`. The previous DePIN-Test build used
+schema 1 for the address, spent and public key indexes. Positronic uses
+schema 2. The upgrade that preserves compatible pre-activation mainnet 1.0.7
+indexes does not cover these testnet indexes. `-reindex-chainstate` leaves
+them in place.
+
+For a volume on the current testnet (genesis below), stop both services and
+back up the volume. The archive contains the node wallet and RPC credentials.
+Keep it private and make sure there is enough disk space for the backup.
+Never use `docker compose down -v` during this upgrade.
+
+```sh
+docker compose stop &&
+backup=$(mktemp "$HOME/neurai-testnet.XXXXXXXX.tar.gz") &&
+docker compose run --rm --no-deps -T --entrypoint tar neuraid -C /data -czf - . > "$backup" &&
+tar -tzf "$backup" > /dev/null &&
+echo "Backup saved to $backup"
+```
+
+After confirming the backup, rebuild from the local block files with the
+same index settings. Keep the terminal open until `Reindexing finished` and
+`Shutdown: done` appear. The temporary container exits automatically.
+
+```sh
+docker compose run --rm --no-deps neuraid -reindex -stopafterblockimport -printtoconsole
+```
+
+Start normally and check that both services are healthy. Keep `-reindex` out
+of the regular service command so later restarts reuse the new indexes.
+
+```sh
+docker compose up -d --wait
+docker compose ps
+docker compose exec neuraid neurai-cli -datadir=/data getblockhash 0
+```
+
+**Volumes from before the 2026-11-05 testnet reset.** Use a fresh node data
+volume. The previous testnet has a different genesis and cannot be reused by
 reindexing. Back up the old volume first. If the DePIN pool identity must stay
 the same, restore the dedicated wallet and rescan it on the new chain; verify
 the resulting `depingetmsginfo.depinpoolpkey` against the existing client pin.
