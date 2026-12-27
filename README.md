@@ -658,7 +658,9 @@ This checkout requires `@neuraiproject/neurai-rpc@0.12.1` from npm (protocols 6 
 ### Seldon v1
 
 The public proxy exposes the activation schedule via `getblockchaininfo` and
-the aggregate pool totals via `getseldonstate`. Use a separate authenticated
+the aggregate pool totals via `getseldonstate`. Nodes advertising `updates_max_blocks`
+also serve `getseldonupdates(startheight, endheight)` with public transactions
+for local scanning. Resume at the returned `endheight + 1`. Use a separate authenticated
 node for all wallet, proof and audit requests. A reader-only node still
 has RPCs that accept private read keys. Keep those requests off public
 proxies, caches and request logs.

@@ -51,6 +51,7 @@ const whitelist = [
   // Seldon v1 private pool: fixed-size totals at the tip (Neurai 0.9.0
   // Positronic). The node answers -8 while its network has no Seldon profile.
   'getseldonstate',
+  'getseldonupdates',
   // Privacy-pool state threads (the node needs -spentindex -txindex). Pages are
   // bounded by the node: 1000 transitions and 1 MiB of raw transactions.
   // Neurai 0.9.0 Positronic removes these four getprivacypool* methods. They

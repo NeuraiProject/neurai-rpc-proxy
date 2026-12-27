@@ -1,6 +1,6 @@
 {
   "name": "neurai-rpc-proxy",
-  "version": "3.4.4",
+  "version": "3.4.5",
   "description": "Neurai Web API via safe proxy",
   "main": "index.js",
   "dependencies": {

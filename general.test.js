@@ -29,6 +29,7 @@ test.each([
   "getdistributionproof",
   "getsnapshotannouncement",
   "getseldonstate",
+  "getseldonupdates",
 ])("%s IS whitelisted (bounded chain read)", (method) => {
   expect(isWhitelisted(method)).toBe(true);
 });
